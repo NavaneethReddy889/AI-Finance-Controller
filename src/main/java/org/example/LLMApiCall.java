@@ -9,10 +9,10 @@ public class LLMApiCall {
 
     public static void main(String[] args) throws Exception {
 
-        // 1. Create the database table
+        // Create database table
         Database.createTable();
 
-        // 2. Get API key from environment variable
+        // Get API key
         String apiKey = System.getenv("OPENAI_API_KEY");
 
         if (apiKey == null || apiKey.isBlank()) {
@@ -20,23 +20,28 @@ public class LLMApiCall {
             return;
         }
 
-        // 3. Transaction information
+        // Transaction information
         double amount = 2000;
         String description = "Flight ticket";
         String category = "Travel";
 
-        // 4. Create HTTP client
+        // Create HTTP client
         HttpClient client = HttpClient.newHttpClient();
 
-        // 5. AI request
+        // AI request
         String requestBody = """
                 {
                   "model": "gpt-5.6-luna",
-                  "input": "You are an AI Finance Compliance Assistant. Analyze the following transaction using ONLY the information provided. Determine: 1. appropriate category, 2. whether it is misclassified, 3. whether documentation is missing, and 4. whether there is an anomaly. Do not invent receipts, transactions, or financial information. If documentation information is not provided, set missing_documentation to unknown. Confidence must be between 0 and 1. Return only valid JSON with exactly these fields: category, misclassified, missing_documentation, anomaly, reason, confidence. Transaction: Amount: ₹2000, Description: Flight ticket, Current Category: Travel."
+                  "input": "You are an AI Finance Compliance Assistant. Analyze this transaction using ONLY the information provided. Determine the appropriate category, whether it is misclassified, whether documentation is missing, and whether there is an anomaly. Do not invent receipts, transactions, or financial information. If documentation information is not provided, set missing_documentation to unknown. Confidence must be between 0 and 1. Return only valid JSON with exactly these fields: category, misclassified, missing_documentation, anomaly, reason, confidence. Transaction: Amount: ₹2000, Description: Flight ticket, Current Category: Travel.",
+                  "text": {
+                    "format": {
+                      "type": "json_object"
+                    }
+                  }
                 }
                 """;
 
-        // 6. Create HTTP request
+        // Create request
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create("https://api.openai.com/v1/responses"))
                 .header("Content-Type", "application/json")
@@ -44,32 +49,37 @@ public class LLMApiCall {
                 .POST(HttpRequest.BodyPublishers.ofString(requestBody))
                 .build();
 
-        // 7. Send request
+        // Send request
         HttpResponse<String> response = client.send(
                 request,
                 HttpResponse.BodyHandlers.ofString()
         );
 
-        // 8. Print status
         System.out.println("Status code: " + response.statusCode());
 
-        // 9. Process successful response
-        if (response.statusCode() == 200) {
+        if (response.statusCode() != 200) {
+            System.out.println("API request failed.");
+            System.out.println(response.body());
+            return;
+        }
 
-            String responseBody = response.body();
+        // Get complete API response
+        // Extract AI result
+        String responseBody = response.body();
 
-            // Find the AI output text
-            String marker = "\"text\":\"";
-            int start = responseBody.indexOf(marker);
+        int textPosition = responseBody.indexOf("\"text\"");
 
-            if (start != -1) {
+        if (textPosition != -1) {
 
-                start = start + marker.length();
+            // Find the first quote after "text":
+            int firstQuote = responseBody.indexOf("\"", textPosition + 6);
+
+            if (firstQuote != -1) {
 
                 StringBuilder result = new StringBuilder();
                 boolean escaped = false;
 
-                for (int i = start; i < responseBody.length(); i++) {
+                for (int i = firstQuote + 1; i < responseBody.length(); i++) {
 
                     char current = responseBody.charAt(i);
 
@@ -81,6 +91,10 @@ public class LLMApiCall {
                             result.append('\\');
                         } else if (current == 'n') {
                             result.append('\n');
+                        } else if (current == 'r') {
+                            result.append('\r');
+                        } else if (current == 't') {
+                            result.append('\t');
                         } else {
                             result.append(current);
                         }
@@ -101,10 +115,11 @@ public class LLMApiCall {
 
                 String aiResult = result.toString().trim();
 
+                System.out.println();
                 System.out.println("AI Result:");
                 System.out.println(aiResult);
+                System.out.println();
 
-                // 10. Save transaction and AI result
                 Database.saveTransaction(
                         amount,
                         description,
@@ -115,15 +130,11 @@ public class LLMApiCall {
                 System.out.println("Transaction saved successfully!");
 
             } else {
-                System.out.println("Could not extract AI result.");
-                System.out.println(responseBody);
+                System.out.println("Could not find AI text.");
             }
 
         } else {
-
-            // API error
-            System.out.println("API request failed.");
-            System.out.println(response.body());
+            System.out.println("Could not find text field.");
         }
     }
 }
