@@ -1,165 +1,189 @@
-# AI Finance Controller
+# 💰 AI Finance Controller
 
-An early-stage Java application that uses the OpenAI Responses API to assess financial transactions for possible category misclassification, documentation gaps, and anomalies. Transaction inputs and AI-generated assessments are stored locally in an SQLite database.
+An AI-powered financial transaction compliance and anomaly detection tool built with **Java 21** and **OpenAI**. Submit a transaction and get back an instant AI assessment — category validation, misclassification detection, missing documentation hints, and anomaly flags — all stored in a local **SQLite** database.
 
-> **Project status:** Prototype. The repository currently demonstrates a single hardcoded transaction flowing through AI analysis and SQLite persistence. It is not yet a complete finance-management or compliance platform.
+---
 
-## Features currently implemented
+## ✨ Features
 
-- Creates an SQLite `transactions` table if it does not already exist.
-- Reads the OpenAI API key from the `OPENAI_API_KEY` environment variable.
-- Sends a transaction to the OpenAI Responses API.
-- Requests a JSON-formatted assessment containing:
-  - `category`
-  - `misclassified`
-  - `missing_documentation`
-  - `anomaly`
-  - `reason`
-  - `confidence`
-- Extracts the generated text from the API response.
-- Saves the transaction and AI response in SQLite.
-
-## Technology stack
-
-| Technology | Role |
+| Feature | Description |
 |---|---|
-| Java 25 | Application implementation |
-| Maven | Build and dependency management |
-| OpenAI Responses API | AI-based transaction assessment |
-| SQLite | Local persistence |
-| SQLite JDBC (`org.xerial:sqlite-jdbc:3.50.3.0`) | Database connectivity |
-| Java `HttpClient` | HTTPS API requests |
+| 🤖 **AI Assessment** | Analyses each transaction via OpenAI's Chat Completions API |
+| ✅ **Compliance Check** | Flags misclassified or anomalous transactions |
+| 📋 **Documentation Hints** | Tells you what supporting documents may be missing |
+| 🗄️ **Local Persistence** | Saves all results to a local SQLite `finance.db` |
+| 🖥️ **Dual Input Mode** | Interactive CLI prompts *or* direct command-line arguments |
+| 📜 **Transaction History** | View a formatted history table of past transactions |
 
-## Project structure
+---
 
-```text
-AI-Finance-Controller/
-├── pom.xml
-├── .gitignore
-├── finance.db
-└── src/
-    └── main/
-        └── java/
-            └── org/
-                └── example/
-                    ├── Database.java
-                    └── LLMApiCall.java
+## 🏗️ Project Structure
+
+```
+ai-finance-controller/
+├── src/
+│   ├── main/java/org/example/
+│   │   ├── LLMApiCall.java      # Entry point — orchestrates the full flow
+│   │   ├── Transaction.java     # Immutable value object for a transaction
+│   │   ├── AIAssessment.java    # Jackson POJO for the AI JSON response
+│   │   └── Database.java        # SQLite data-access layer (CRUD)
+│   └── test/java/org/example/
+│       ├── LLMApiCallTest.java  # Unit tests for API helpers
+│       └── DatabaseTest.java    # Unit tests for the data layer
+├── config.properties.example    # Configuration reference (copy & fill in)
+├── finance.db                   # SQLite database (auto-created on first run)
+├── pom.xml                      # Maven build descriptor
+└── .github/workflows/maven.yml  # GitHub Actions CI pipeline
 ```
 
-### Main components
+---
 
-**`LLMApiCall.java`**
-- Creates the database table.
-- Reads the API key from the environment.
-- Defines a sample transaction (₹2,000, `Flight ticket`, category `Travel`).
-- Sends the analysis request to `https://api.openai.com/v1/responses`.
-- Requests JSON output and extracts the returned text.
-- Saves the result through `Database.saveTransaction()`.
+## 🚀 Getting Started
 
-**`Database.java`**
-- Connects to `finance.db` using SQLite JDBC.
-- Creates the `transactions` table.
-- Inserts the amount, description, input category, and AI response using a prepared statement.
+### Prerequisites
 
-## Database schema
+- **Java 21+** (Temurin / OpenJDK)
+- **Maven 3.8+**
+- An **OpenAI API key** — get one at [platform.openai.com/api-keys](https://platform.openai.com/api-keys)
 
-The application creates the following table:
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/YOUR_USERNAME/AI-Finance-Controller.git
+cd AI-Finance-Controller
+```
+
+### 2. Set your OpenAI API key
+
+```bash
+# Linux / macOS
+export OPENAI_API_KEY="sk-..."
+
+# Windows (Command Prompt)
+set OPENAI_API_KEY=sk-...
+```
+
+> **Optionally**, set the model (default is `gpt-4o-mini`):
+> ```bash
+> export OPENAI_MODEL=gpt-4o
+> ```
+
+### 3. Run the application
+
+#### Interactive mode (prompts for input)
+
+```bash
+mvn exec:java
+```
+
+#### Argument mode (amount, description, category)
+
+```bash
+mvn exec:java -Dexec.args="2000 'Flight ticket' Travel"
+```
+
+#### Fat-JAR mode (after building)
+
+```bash
+mvn package -DskipTests
+java -jar target/ai-finance-controller-1.0.0.jar 2000 "Flight ticket" Travel
+```
+
+---
+
+## 🧠 AI Assessment Output
+
+For each transaction, the AI returns a structured JSON assessment rendered like this:
+
+```
+┌─ AI Assessment ─────────────────────────────────────────
+│  Category           : Travel
+│  Misclassified      : ✓  No
+│  Missing Docs       : Boarding pass or e-ticket
+│  Anomaly Detected   : ✓  No
+│  Confidence         : 92%
+│  Reason             : Amount is consistent with domestic air travel; category matches.
+└─────────────────────────────────────────────────────────
+```
+
+### Assessment fields
+
+| Field | Type | Description |
+|---|---|---|
+| `category` | string | AI-suggested category for the transaction |
+| `misclassified` | boolean | Whether the user-supplied category looks wrong |
+| `missing_documentation` | string | Documents that should accompany this transaction |
+| `anomaly` | boolean | Whether the transaction looks unusual |
+| `confidence` | float (0–1) | Model's confidence in its assessment |
+| `reason` | string | Plain-English explanation |
+
+---
+
+## 🗄️ Database Schema
+
+Transactions are stored in `finance.db` (SQLite):
 
 ```sql
-CREATE TABLE IF NOT EXISTS transactions (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    amount REAL,
-    description TEXT,
-    input_category TEXT,
-    ai_response TEXT
+CREATE TABLE transactions (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    amount         REAL    NOT NULL,
+    description    TEXT    NOT NULL,
+    input_category TEXT    NOT NULL,
+    ai_response    TEXT,                             -- raw JSON from OpenAI
+    created_at     TEXT DEFAULT (datetime('now'))
 );
 ```
 
-The database file is `finance.db`, resolved relative to the application's working directory.
+---
 
-## Prerequisites
+## ⚙️ Configuration
 
-- JDK 25 (the Maven compiler source and target are set to 25).
-- Maven.
-- An OpenAI API key with access to the model configured in `LLMApiCall.java`.
+Copy `config.properties.example` to `config.properties` and fill in your values:
 
-## Configuration
+```properties
+# Required
+OPENAI_API_KEY=your_openai_api_key_here
 
-Set the API key as an environment variable. Do not put the key directly in source code or commit it to version control.
-
-**Linux / macOS**
-```bash
-export OPENAI_API_KEY="your_api_key"
+# Optional — defaults to gpt-4o-mini
+OPENAI_MODEL=gpt-4o-mini
 ```
 
-**Windows PowerShell**
-```powershell
-$env:OPENAI_API_KEY="your_api_key"
-```
+> **Never commit `config.properties`** — it is already listed in `.gitignore`.
 
-The model name is currently hardcoded in `LLMApiCall.java` as `gpt-5.6-luna`. Verify that this is a valid model identifier available to your API project before running the application. Change it to a model your account can access if necessary.
+---
 
-## Build and run
-
-From the project root:
+## 🧪 Running Tests
 
 ```bash
-mvn clean package
+mvn test
 ```
 
-Run the application using Maven:
+Tests cover transaction resolution logic, API response parsing, and the SQLite data layer. The database tests use an in-memory SQLite instance so they leave no files behind.
 
-```bash
-mvn exec:java -Dexec.mainClass="org.example.LLMApiCall"
-```
+---
 
-The repository does not currently declare the Maven Exec plugin, so if the command is unavailable, run the compiled main class from your IDE or use the Java launcher with the compiled classes and SQLite JDBC dependency on the classpath.
+## 🔄 CI/CD
 
-The application prints the HTTP status code, the extracted AI result, and a database-save confirmation when the request succeeds.
+A **GitHub Actions** workflow (`.github/workflows/maven.yml`) runs on every push and pull request to `main`/`master`:
 
-## Example assessment format
+1. Checks out the repository
+2. Sets up JDK 21 (Temurin)
+3. Runs the full test suite (`mvn test`)
+4. Packages the fat JAR (`mvn package`)
+5. Uploads the JAR as a build artifact (retained for 7 days)
 
-The prompt asks the model to return a JSON object with this structure:
+---
 
-```json
-{
-  "category": "Travel",
-  "misclassified": false,
-  "missing_documentation": "unknown",
-  "anomaly": false,
-  "reason": "The description indicates a flight ticket and the supplied category is Travel.",
-  "confidence": 0.95
-}
-```
+## 📦 Dependencies
 
-This is an illustrative example of the requested format, not a guaranteed API response.
+| Dependency | Version | Purpose |
+|---|---|---|
+| `org.xerial:sqlite-jdbc` | 3.46.1.3 | SQLite JDBC driver |
+| `com.fasterxml.jackson.core:jackson-databind` | 2.17.2 | JSON serialisation / deserialisation |
+| `org.junit.jupiter:junit-jupiter` | 5.11.3 | Unit & integration testing |
 
-## Current limitations
+---
 
-- **Hardcoded input:** The sample transaction is embedded in the Java source. There is no user input workflow yet.
-- **Model configuration:** The model identifier is hardcoded rather than configurable.
-- **Response parsing:** JSON is extracted through manual string scanning. A JSON library and structured parsing would be more reliable.
-- **Database functionality:** Only table creation and insertion are implemented. There are no query, update, delete, or reporting operations.
-- **Validation:** Transaction fields and the AI response are not comprehensively validated.
-- **Error handling:** API failures are printed, but there is no retry strategy, timeout policy, or structured error handling.
-- **Testing:** No automated tests are included in the supplied repository.
-- **Interface:** No graphical interface, web application, or interactive command-line workflow is included.
+## 📄 License
 
-## Recommended improvements
-
-1. Accept transaction details through a CLI, desktop interface, or web interface.
-2. Move the model identifier and other configuration into environment variables or a configuration file.
-3. Use a JSON library to parse and validate the API response.
-4. Add database queries for transaction history, filtering, and summaries.
-5. Add input validation, API timeouts, and robust error handling.
-6. Add unit and integration tests, including malformed and unsuccessful API responses.
-7. Protect stored financial data and avoid logging API keys or unnecessary sensitive information.
-8. Treat AI output as an advisory signal; require human review for consequential compliance decisions.
-
-## Security and compliance note
-
-Never commit API keys, credentials, or real sensitive financial records. The current database stores transaction descriptions and AI responses in a local SQLite file. Protect that file appropriately. An AI-generated anomaly flag is not proof of fraud, and this prototype does not independently establish regulatory compliance.
-
-## License
-
-No license file was included in the supplied repository. Add an appropriate `LICENSE` file before distributing or accepting external contributions.
+This project is licensed under the **MIT License** — see the [LICENSE](LICENSE) file for details.
