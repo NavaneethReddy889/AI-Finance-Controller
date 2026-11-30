@@ -1,0 +1,16 @@
+# ──────────────────────────────────────────────────────────────────────────────
+# AI Finance Controller — configuration reference
+# ──────────────────────────────────────────────────────────────────────────────
+# Copy this file to config.properties and fill in your values.
+# IMPORTANT: Never commit config.properties to version control.
+#            It is already listed in .gitignore.
+# ──────────────────────────────────────────────────────────────────────────────
+
+# Required: Your OpenAI API key.
+# Get yours at https://platform.openai.com/api-keys
+OPENAI_API_KEY=your_openai_api_key_here
+
+# Optional: The OpenAI model to use for transaction analysis.
+# Default if unset: gpt-4o-mini
+# Other options  : gpt-4o, gpt-3.5-turbo
+OPENAI_MODEL=gpt-4o-mini
